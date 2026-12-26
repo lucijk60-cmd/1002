@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using DontLookBehind.AI;
 using DontLookBehind.Player;
+using DontLookBehind.UI;
 
 namespace DontLookBehind.World
 {
@@ -12,6 +13,7 @@ namespace DontLookBehind.World
         private PlayerController? _player;
         private ThirdPersonCamera? _camera;
         private Label? _status;
+        private MobileGameControls? _mobileControls;
         private readonly RandomNumberGenerator _rng = new();
         private float _fearPulse;
         private Node3D? _balloon;
@@ -31,7 +33,7 @@ namespace DontLookBehind.World
             BuildPlayer();
             BuildGhosts();
             BuildHud();
-            Input.MouseMode = Input.MouseModeEnum.Captured;
+            Input.MouseMode = IsMobilePlatform() ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
         }
 
         public override void _Process(double delta)
@@ -39,18 +41,27 @@ namespace DontLookBehind.World
             if (_player == null || _camera == null) return;
             UpdateBalloonLanding((float)delta);
             UpdateEstateEffects((float)delta);
-            _player.MoveInput = _landed ? new Vector2(
+            Vector2 keyboardMove = new Vector2(
                 Input.GetActionStrength("move_right") - Input.GetActionStrength("move_left"),
-                Input.GetActionStrength("move_forward") - Input.GetActionStrength("move_back")) : Vector2.Zero;
+                Input.GetActionStrength("move_forward") - Input.GetActionStrength("move_back"));
+            Vector2 mobileMove = _mobileControls?.MoveAxis ?? Vector2.Zero;
+            _player.MoveInput = _landed ? (keyboardMove + mobileMove).LimitLength(1f) : Vector2.Zero;
             _player.WantsSprint = Input.IsActionPressed("sprint");
             _player.Crouching = Input.IsActionPressed("crouch");
             _player.Aiming = Input.IsActionPressed("aim");
             if (Input.IsActionJustPressed("jump")) _player.QueueJump();
+            if (Input.IsActionJustPressed("fire_ward")) FireWardShot();
             _fearPulse = Mathf.MoveToward(_fearPulse, 0f, (float)delta * 0.5f);
+            _mobileControls?.SetVitals(_player.Health.Current, _player.Health.Max, _player.Stamina.Current, _player.Stamina.Max);
             if (_status != null)
-                _status.Text = $"CUMILLA · কুমিল্লা     {(_player.Health.IsAlive ? (_landed ? "SURVIVE" : "BALLOON DROP") : "DOWN")}\n" +
-                               $"{GhostCatalog.All.Count} spirit types  ·  Party: 1–4 real players  ·  No human enemies\n" +
-                               $"Gomti River · Kandirpar · Station Road · Haunted Estate  |  WASD move · Shift sprint · Click ward shot";
+            {
+                string matchState = _player.Health.IsAlive ? (_landed ? "SURVIVE" : "BALLOON DROP") : "DOWN";
+                _status.Text = IsMobilePlatform()
+                    ? $"CUMILLA · কুমিল্লা  |  {matchState}\n{GhostCatalog.All.Count} spirits · Party 1–4 · Gomti River / Kandirpar / Haunted Estate"
+                    : $"CUMILLA · কুমিল্লা     {matchState}\n" +
+                      $"{GhostCatalog.All.Count} spirit types  ·  Party: 1–4 real players  ·  No human enemies\n" +
+                      "Gomti River · Kandirpar · Station Road · Haunted Estate  |  WASD move · Shift sprint · Click ward shot";
+            }
         }
 
         public override void _UnhandledInput(InputEvent e)
@@ -60,7 +71,7 @@ namespace DontLookBehind.World
                 _camera.ApplyLookDelta(motion.Relative, _player.Aiming);
             if (e is InputEventKey key && key.Pressed && key.Keycode == Key.Escape)
                 Input.MouseMode = Input.MouseMode == Input.MouseModeEnum.Captured ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
-            if (e is InputEventMouseButton mouse && mouse.Pressed && mouse.ButtonIndex == MouseButton.Left)
+            if (_mobileControls == null && e is InputEventMouseButton mouse && mouse.Pressed && mouse.ButtonIndex == MouseButton.Left)
                 FireWardShot();
         }
 
@@ -70,6 +81,7 @@ namespace DontLookBehind.World
             BindKey("move_left", Key.A); BindKey("move_right", Key.D);
             BindKey("sprint", Key.Shift); BindKey("crouch", Key.Ctrl);
             BindKey("jump", Key.Space);
+            if (!InputMap.HasAction("fire_ward")) InputMap.AddAction("fire_ward");
             if (!InputMap.HasAction("aim")) InputMap.AddAction("aim");
             InputMap.ActionAddEvent("aim", new InputEventMouseButton { ButtonIndex = MouseButton.Right });
         }
@@ -569,9 +581,36 @@ namespace DontLookBehind.World
                 Theme = new Theme()
             };
             _status.AddThemeFontSizeOverride("font_size", 16);
+            _status.MouseFilter = Control.MouseFilterEnum.Ignore;
+            if (IsMobilePlatform())
+            {
+                _status.Position = new Vector2(270f, 18f);
+                _status.Size = new Vector2(560f, 72f);
+                _status.AddThemeFontSizeOverride("font_size", 14);
+            }
             layer.AddChild(_status);
+            if (IsMobilePlatform())
+            {
+                _mobileControls = new MobileGameControls { Name = "MobileTouchHUD" };
+                _mobileControls.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+                _mobileControls.LookDelta += delta => _camera?.ApplyLookDelta(delta, _player?.Aiming ?? false);
+                _mobileControls.ActionChanged += (action, pressed) =>
+                {
+                    if (pressed) Input.ActionPress(action);
+                    else Input.ActionRelease(action);
+                };
+                _mobileControls.PauseChanged += paused => GetTree().Paused = paused;
+                _mobileControls.RestartRequested += () =>
+                {
+                    GetTree().Paused = false;
+                    GetTree().ReloadCurrentScene();
+                };
+                layer.AddChild(_mobileControls);
+            }
             AddChild(layer);
         }
+
+        private static bool IsMobilePlatform() => OS.GetName() is "Android" or "iOS";
 
         private void FireWardShot()
         {
