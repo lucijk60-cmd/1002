@@ -114,12 +114,7 @@ namespace DontLookBehind.World
             BuildTinHouse(new Vector3(17f, 0f, 21f), darkWood, rustyTin, mud);
             BuildTinHouse(new Vector3(27f, 0f, -34f), darkWood, rustyTin, mud);
 
-            // Ruined zamindar estate: old brick shells and a broken front colonnade.
-            AddBox("Zamindar estate plinth", new Vector3(0f, 0.45f, -54f), new Vector3(28f, 0.9f, 20f), oldBrick);
-            AddBox("Estate back wall", new Vector3(0f, 5f, -63f), new Vector3(28f, 10f, 1f), oldBrick);
-            AddBox("Estate left wall", new Vector3(-13.5f, 4f, -54f), new Vector3(1f, 8f, 18f), oldBrick);
-            AddBox("Estate right wall", new Vector3(13.5f, 4f, -57f), new Vector3(1f, 8f, 12f), oldBrick);
-            for (int i = 0; i < 5; i++) AddBox($"Cracked estate pillar {i}", new Vector3(-10f + i * 5f, 3.6f, -43.8f), new Vector3(0.7f, 7.2f, 0.7f), rustyTin);
+            BuildZamindarEstate(oldBrick, darkWood, rustyTin, mud);
 
             // Abandoned rural clinic and railway-side props.
             AddBox("Abandoned clinic", new Vector3(42f, 2.4f, 34f), new Vector3(17f, 4.8f, 13f), oldBrick, true);
@@ -137,6 +132,65 @@ namespace DontLookBehind.World
                 var crown = new MeshInstance3D { Name = $"Old tree crown {i}", Mesh = new SphereMesh { Radius = 2.2f, Height = 4.4f }, Position = new Vector3(x, 5f, z), MaterialOverride = Material(new Color(0.07f, 0.13f, 0.1f)) };
                 AddChild(crown);
             }
+        }
+
+        private void BuildZamindarEstate(Material brick, Material wood, Material tin, Material floor)
+        {
+            AddBox("Zamindar estate plinth", new Vector3(0f, 0.45f, -54f), new Vector3(28f, 0.9f, 20f), brick);
+            AddBox("Estate back wall", new Vector3(0f, 5f, -63f), new Vector3(28f, 10f, 1f), brick, true);
+            AddBox("Estate left wall", new Vector3(-13.5f, 4f, -54f), new Vector3(1f, 8f, 18f), brick, true);
+            AddBox("Estate right wall", new Vector3(13.5f, 4f, -54f), new Vector3(1f, 8f, 18f), brick, true);
+            AddBox("Front facade west", new Vector3(-8.2f, 4f, -44.5f), new Vector3(11.5f, 8f, 0.9f), brick, true);
+            AddBox("Front facade east", new Vector3(8.2f, 4f, -44.5f), new Vector3(11.5f, 8f, 0.9f), brick, true);
+            foreach (float x in new[] { -3.3f, 3.3f, -11.5f, 11.5f })
+                AddBox("Cracked carved veranda column", new Vector3(x, 3.7f, -43.9f), new Vector3(0.65f, 7.4f, 0.65f), tin, true);
+
+            // The east and west room partitions leave a 3 m walk-through connection.
+            foreach (float z in new[] { -46.4f, -54f })
+            {
+                AddBox("Durbar partition west", new Vector3(-2.1f, 3.5f, z), new Vector3(0.55f, 7f, 2.6f), brick, true);
+                AddBox("Durbar partition east", new Vector3(2.1f, 3.5f, z), new Vector3(0.55f, 7f, 2.6f), brick, true);
+            }
+            // Open doorways remain at x=-7 and x=+7 into the rear gallery and archive.
+            AddBox("Gallery divider west", new Vector3(-10.7f, 3.1f, -58.2f), new Vector3(6.2f, 6.2f, 0.55f), brick, true);
+            AddBox("Gallery divider east", new Vector3(10.7f, 3.1f, -58.2f), new Vector3(6.2f, 6.2f, 0.55f), brick, true);
+            AddBox("Gallery archive divider", new Vector3(0f, 3.1f, -58.2f), new Vector3(0.45f, 6.2f, 8.4f), brick, true);
+
+            // Thakur Dalan courtyard/altar and carved veranda posts.
+            AddBox("Thakur Dalan raised altar", new Vector3(7.7f, 1.18f, -49.5f), new Vector3(5.4f, 0.5f, 2.6f), tin);
+            foreach (float x in new[] { 4.6f, 10.8f })
+                foreach (float z in new[] { -46.8f, -52.2f })
+                    AddBox("Thakur Dalan weathered pillar", new Vector3(x, 2.8f, z), new Vector3(0.45f, 5.6f, 0.45f), brick, true);
+
+            // Decayed durbar furniture, gallery portraits, archive storage and cellar stair.
+            AddBox("Durbar dais", new Vector3(-7.5f, 1.45f, -59.4f), new Vector3(4f, 0.7f, 2.4f), wood);
+            AddBox("Durbar broken chair", new Vector3(-7.5f, 2.25f, -60f), new Vector3(1.2f, 1.3f, 0.9f), tin);
+            AddBox("Archive old cabinet", new Vector3(9.3f, 1.8f, -60.2f), new Vector3(2f, 3.2f, 0.8f), wood);
+            AddBox("Archive broken desk", new Vector3(4.5f, 1.25f, -60.5f), new Vector3(2.8f, 0.35f, 1.4f), wood);
+            AddBox("Cellar sunken floor", new Vector3(-9.8f, 0.24f, -59.2f), new Vector3(5.4f, 0.35f, 5.5f), floor);
+            AddBox("Cellar west wall", new Vector3(-12.25f, 1.7f, -59.2f), new Vector3(0.45f, 3.4f, 5.5f), brick, true);
+            AddBox("Cellar rear wall", new Vector3(-9.8f, 1.7f, -61.75f), new Vector3(5.4f, 3.4f, 0.45f), brick, true);
+            for (int step = 0; step < 5; step++)
+                AddBox($"Cellar stair {step + 1}", new Vector3(-6.4f - step * 0.65f, 0.76f - step * 0.11f, -55.6f - step * 0.42f), new Vector3(1.4f, 0.22f, 1.05f), wood, true);
+            AddBox("Gallery portrait frame 1", new Vector3(-8.8f, 3.4f, -62.25f), new Vector3(1.4f, 2f, 0.12f), tin);
+            AddBox("Gallery portrait frame 2", new Vector3(8.8f, 3.4f, -62.25f), new Vector3(1.4f, 2f, 0.12f), tin);
+
+            AddEstateRoomLabel("DURBAR HALL", new Vector3(-7.4f, 5.5f, -45.3f));
+            AddEstateRoomLabel("THAKUR DALAN", new Vector3(7.5f, 5.5f, -45.3f));
+            AddEstateRoomLabel("PORTRAIT GALLERY", new Vector3(-8.4f, 5.3f, -61.7f));
+            AddEstateRoomLabel("RECORDS ARCHIVE", new Vector3(8.4f, 5.3f, -61.7f));
+            AddEstateRoomLabel("CELLAR", new Vector3(-10f, 1.6f, -58.8f));
+        }
+
+        private void AddEstateRoomLabel(string text, Vector3 position)
+        {
+            var label = new Label3D
+            {
+                Name = $"Room sign - {text}", Text = text, Position = position,
+                FontSize = 30, Modulate = new Color(0.72f, 0.61f, 0.39f),
+                OutlineSize = 6, PixelSize = 0.004f
+            };
+            AddChild(label);
         }
 
         private void BuildTinHouse(Vector3 at, Material wood, Material tin, Material mud)
@@ -170,11 +224,18 @@ namespace DontLookBehind.World
 
         private void BuildGhosts()
         {
-            var archetypes = new[] { GhostArchetype.Petni, GhostArchetype.Shakchunni, GhostArchetype.Nishi, GhostArchetype.Aleya, GhostArchetype.ShadowStalker };
+            var archetypes = new[]
+            {
+                GhostArchetype.Petni, GhostArchetype.Shakchunni, GhostArchetype.Nishi,
+                GhostArchetype.Aleya, GhostArchetype.ShadowStalker, GhostArchetype.Mamdo,
+                GhostArchetype.Skondhokata, GhostArchetype.Brahmadaitya, GhostArchetype.MechhoBhoot
+            };
             var positions = new[]
             {
                 new Vector3(-22f, 0f, -10f), new Vector3(20f, 0f, 28f),
-                new Vector3(4f, 0f, -45f), new Vector3(53f, 0f, -8f), new Vector3(-37f, 0f, 42f)
+                new Vector3(4f, 0f, -45f), new Vector3(53f, 0f, -8f), new Vector3(-37f, 0f, 42f),
+                new Vector3(-8f, 0f, -50f), new Vector3(8f, 0f, -60f),
+                new Vector3(19f, 0f, -49f), new Vector3(-47f, 0f, 8f)
             };
             for (int i = 0; i < archetypes.Length; i++)
             {
@@ -186,7 +247,7 @@ namespace DontLookBehind.World
                 };
                 ghost.TargetPlayer = _player;
                 ghost.PlayerHit += amount => _player?.Health.ApplyDamage(amount);
-                ghost.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.48f, Height = 2f } });
+                ghost.AddChild(new CollisionShape3D { Position = new Vector3(0f, 1f, 0f), Shape = new CapsuleShape3D { Radius = 0.48f, Height = 2f } });
                 AddChild(ghost);
             }
         }

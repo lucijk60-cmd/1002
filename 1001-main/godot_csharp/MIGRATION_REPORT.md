@@ -53,3 +53,7 @@ Every requested game system is cleanly separated with interfaces, events, and de
 - Added `GhostCatalog.cs` with Petni, Shakchunni, Nishi Dak, Aleya marsh light, and other spirit definitions; the scene spawns ghost enemies only.
 - Enforced a maximum of four unique real players in the C# squad roster. Empty squad slots are not filled with human combatant bots.
 - Validation: `.NET 8` `dotnet build DontLookBehind.csproj` succeeds with 0 warnings and 0 errors. The installed Godot binary is the standard non-.NET build; it cannot load C# scripts, so the Godot scene could not be run here. The `godot_csharp/README.md` documents current scope and remaining work, including live multiplayer synchronization and polished assets.
+
+
+## 7. Bangladesh Folklore and Zamindar Interior Update (2026-12-26)
+Added four folklore archetypes—Mamdo Bhoot, Skondhokata, Brahmadaitya, and Mechho Bhoot—with individual lore, combat stats, silhouettes/colors, and encounter spawns. Expanded the old zamindar estate into connected Durbar Hall and Thakur Dalan spaces plus a portrait gallery, records archive, stairwell, and cellar, with room signage and aged furnishings. The updated C# build is validated separately before commit.

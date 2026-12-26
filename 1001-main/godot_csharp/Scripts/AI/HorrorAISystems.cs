@@ -75,18 +75,28 @@ namespace DontLookBehind.AI
                     GhostArchetype.Shakchunni => new Color(0.46f, 0.08f, 0.12f),
                     GhostArchetype.Nishi => new Color(0.24f, 0.2f, 0.38f),
                     GhostArchetype.Aleya => new Color(0.38f, 0.75f, 0.56f),
+                    GhostArchetype.Mamdo => new Color(0.43f, 0.47f, 0.4f),
+                    GhostArchetype.Skondhokata => new Color(0.56f, 0.2f, 0.14f),
+                    GhostArchetype.Brahmadaitya => new Color(0.57f, 0.4f, 0.19f),
+                    GhostArchetype.MechhoBhoot => new Color(0.16f, 0.42f, 0.46f),
                     GhostArchetype.AncientDemon => new Color(0.36f, 0.12f, 0.1f),
                     _ => new Color(0.17f, 0.2f, 0.23f)
                 };
                 var visual = new MeshInstance3D
                 {
                     Name = "SpiritMesh",
-                    Mesh = new CapsuleMesh { Radius = Archetype == GhostArchetype.AncientDemon ? 0.72f : 0.42f, Height = Archetype == GhostArchetype.AncientDemon ? 3.2f : 2.0f },
-                    Position = new Vector3(0f, Archetype == GhostArchetype.AncientDemon ? 1.6f : 1f, 0f),
+                    Mesh = Archetype == GhostArchetype.Aleya
+                        ? new SphereMesh { Radius = 0.32f, Height = 0.72f }
+                        : new CapsuleMesh
+                        {
+                            Radius = Archetype == GhostArchetype.AncientDemon ? 0.72f : Archetype == GhostArchetype.Brahmadaitya ? 0.58f : 0.42f,
+                            Height = Archetype == GhostArchetype.AncientDemon ? 3.2f : Archetype == GhostArchetype.Brahmadaitya ? 2.8f : Archetype == GhostArchetype.Skondhokata ? 1.55f : 2.0f
+                        },
+                    Position = new Vector3(0f, Archetype == GhostArchetype.Aleya ? 1.7f : Archetype == GhostArchetype.AncientDemon ? 1.6f : Archetype == GhostArchetype.Brahmadaitya ? 1.4f : Archetype == GhostArchetype.Skondhokata ? 0.8f : 1f, 0f),
                     MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(color.R, color.G, color.B, 0.8f), EmissionEnabled = true, Emission = color * 0.35f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha }
                 };
                 AddChild(visual);
-                var eyeLight = new OmniLight3D { Name = "SpiritGlow", LightColor = color, LightEnergy = 0.7f, OmniRange = 3.5f, Position = new Vector3(0f, 1.5f, -0.3f) };
+                var eyeLight = new OmniLight3D { Name = "SpiritGlow", LightColor = color, LightEnergy = Archetype == GhostArchetype.Aleya ? 1.4f : 0.7f, OmniRange = Archetype == GhostArchetype.Aleya ? 6f : 3.5f, Position = new Vector3(0f, 1.5f, -0.3f) };
                 AddChild(eyeLight);
             }
         }

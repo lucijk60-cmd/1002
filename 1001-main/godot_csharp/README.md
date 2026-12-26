@@ -4,9 +4,9 @@ This folder is the native C# / Godot gameplay branch. The project now launches t
 
 ## Implemented in this C# slice
 
-- Procedural 3D floodplain, river channel, flooded paddy, tin-roof homesteads, a ruined zamindar estate, and an abandoned rural clinic, using worn, muted materials and night fog.
+- Procedural 3D floodplain, river channel, flooded paddy, tin-roof homesteads, a ruined zamindar estate, and an abandoned rural clinic, using worn, muted materials and night fog. The estate now has a Durbar Hall, Thakur Dalan, portrait gallery, records archive, cellar stairs, and a sunken cellar.
 - Third-person movement, mouse look, sprint, crouch, jump, aiming, and a basic ward shot.
-- Ghost-only hostile encounters: Petni, Shakchunni, Nishi Dak, Aleya marsh light, and Shadow Stalker. Additional named archetypes are defined in `Scripts/AI/GhostCatalog.cs`.
+- Ghost-only hostile encounters: Petni, Shakchunni, Nishi Dak, Aleya marsh light, Shadow Stalker, Mamdo Bhoot, Skondhokata, Brahmadaitya, and Mechho Bhoot. The catalog also defines the Cursed Nurse, Faceless Patient, Crawling Creature, and Ancient Demon.
 - A human-only squad roster capped at four members; it supports parties of one, two, three, or four without filling empty spaces with human AI opponents.
 
 ## Controls
