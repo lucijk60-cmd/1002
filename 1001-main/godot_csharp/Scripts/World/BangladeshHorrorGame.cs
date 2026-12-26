@@ -18,6 +18,7 @@ namespace DontLookBehind.World
         private float _fearPulse;
         private Node3D? _balloon;
         private float _landingElapsed;
+        private const float LandingDuration = 3.2f;
         private bool _landed;
         private float _ambienceClock;
         private readonly System.Collections.Generic.List<(OmniLight3D Light, float Phase, float Energy)> _roomLights = new();
@@ -33,6 +34,8 @@ namespace DontLookBehind.World
             BuildPlayer();
             BuildGhosts();
             BuildHud();
+            if (_player != null && _camera != null)
+                _camera.FollowTarget(_player.GlobalPosition, _player.FirstPerson, _player.Aiming);
             Input.MouseMode = IsMobilePlatform() ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
         }
 
@@ -41,26 +44,32 @@ namespace DontLookBehind.World
             if (_player == null || _camera == null) return;
             UpdateBalloonLanding((float)delta);
             UpdateEstateEffects((float)delta);
+            if (!_landed) _camera.FollowTarget(_player.GlobalPosition, _player.FirstPerson, _player.Aiming);
             Vector2 keyboardMove = new Vector2(
                 Input.GetActionStrength("move_right") - Input.GetActionStrength("move_left"),
                 Input.GetActionStrength("move_forward") - Input.GetActionStrength("move_back"));
             Vector2 mobileMove = _mobileControls?.MoveAxis ?? Vector2.Zero;
-            _player.MoveInput = _landed ? (keyboardMove + mobileMove).LimitLength(1f) : Vector2.Zero;
+            _player.MoveInput = (keyboardMove + mobileMove).LimitLength(1f);
             _player.WantsSprint = Input.IsActionPressed("sprint");
             _player.Crouching = Input.IsActionPressed("crouch");
             _player.Aiming = Input.IsActionPressed("aim");
-            if (Input.IsActionJustPressed("jump")) _player.QueueJump();
+            if (Input.IsActionJustPressed("jump"))
+            {
+                if (!_landed) CompleteBalloonLanding();
+                else _player.QueueJump();
+            }
             if (Input.IsActionJustPressed("fire_ward")) FireWardShot();
             _fearPulse = Mathf.MoveToward(_fearPulse, 0f, (float)delta * 0.5f);
             _mobileControls?.SetVitals(_player.Health.Current, _player.Health.Max, _player.Stamina.Current, _player.Stamina.Max);
             if (_status != null)
             {
-                string matchState = _player.Health.IsAlive ? (_landed ? "SURVIVE" : "BALLOON DROP") : "DOWN";
+                string matchState = !_player.Health.IsAlive ? "DOWN" :
+                    _landed ? "SURVIVE" : $"INSERTION · {Mathf.CeilToInt(Mathf.Max(0f, LandingDuration - _landingElapsed))}s";
                 _status.Text = IsMobilePlatform()
                     ? $"CUMILLA · কুমিল্লা  |  {matchState}\n{GhostCatalog.All.Count} spirits · Party 1–4 · Gomti River / Kandirpar / Haunted Estate"
                     : $"CUMILLA · কুমিল্লা     {matchState}\n" +
                       $"{GhostCatalog.All.Count} spirit types  ·  Party: 1–4 real players  ·  No human enemies\n" +
-                      "Gomti River · Kandirpar · Station Road · Haunted Estate  |  WASD move · Shift sprint · Click ward shot";
+                      "WASD move · Shift run · Space jump/skip · Ctrl crouch · RMB aim · LMB ward";
             }
         }
 
@@ -98,21 +107,21 @@ namespace DontLookBehind.World
             var environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color(0.025f, 0.045f, 0.05f),
+                BackgroundColor = new Color(0.015f, 0.025f, 0.055f),
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color(0.22f, 0.28f, 0.25f),
-                AmbientLightEnergy = 0.55f,
+                AmbientLightColor = new Color(0.30f, 0.38f, 0.52f),
+                AmbientLightEnergy = 0.68f,
                 FogEnabled = true,
-                FogLightColor = new Color(0.11f, 0.17f, 0.16f),
-                FogDensity = 0.012f
+                FogLightColor = new Color(0.12f, 0.20f, 0.34f),
+                FogDensity = 0.008f
             };
             AddChild(new WorldEnvironment { Environment = environment });
             AddChild(new DirectionalLight3D
             {
                 Name = "Moonlight",
                 RotationDegrees = new Vector3(-42f, -32f, 0f),
-                LightColor = new Color(0.56f, 0.68f, 0.76f),
-                LightEnergy = 0.38f,
+                LightColor = new Color(0.49f, 0.62f, 0.88f),
+                LightEnergy = 0.56f,
                 ShadowEnabled = true
             });
         }
@@ -122,13 +131,13 @@ namespace DontLookBehind.World
             var mapFile = Godot.FileAccess.Open("res://Data/CumillaCityMap.json", Godot.FileAccess.ModeFlags.Read);
             if (mapFile == null) { GD.PushError("CumillaCityMap.json is missing; the real city map cannot be loaded."); return; }
             var data = Json.ParseString(mapFile.GetAsText()).AsGodotDictionary();
-            var ground = Material(new Color(0.12f, 0.16f, 0.12f));
-            var roadsMaterial = Material(new Color(0.12f, 0.12f, 0.105f));
-            var majorRoadMaterial = Material(new Color(0.18f, 0.17f, 0.145f));
-            var riverMaterial = Material(new Color(0.018f, 0.105f, 0.12f), 0.2f);
-            var drainMaterial = Material(new Color(0.025f, 0.09f, 0.095f), 0.3f);
-            var landMaterial = Material(new Color(0.19f, 0.20f, 0.13f));
-            var buildingMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.25f, 0.20f, 0.16f), Roughness = 0.92f };
+            var ground = Material(new Color(0.16f, 0.22f, 0.14f));
+            var roadsMaterial = Material(new Color(0.12f, 0.14f, 0.17f));
+            var majorRoadMaterial = Material(new Color(0.23f, 0.20f, 0.15f));
+            var riverMaterial = Material(new Color(0.025f, 0.20f, 0.31f), 0.2f);
+            var drainMaterial = Material(new Color(0.045f, 0.15f, 0.20f), 0.3f);
+            var landMaterial = Material(new Color(0.27f, 0.25f, 0.13f));
+            var buildingMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.34f, 0.26f, 0.19f), Roughness = 0.9f };
             BuildCityGround(data["boundary"].AsGodotArray(), ground);
             BuildBoundaryOutline(data["boundary"].AsGodotArray(), Material(new Color(0.36f, 0.30f, 0.19f)));
             BuildRoadNetwork(data["roads"].AsGodotArray(), roadsMaterial, majorRoadMaterial);
@@ -418,17 +427,25 @@ namespace DontLookBehind.World
         {
             if (_landed || _balloon == null || _player == null) return;
             _landingElapsed += delta;
-            float t = Mathf.Clamp(_landingElapsed / 12f, 0f, 1f);
+            float t = Mathf.Clamp(_landingElapsed / LandingDuration, 0f, 1f);
             float eased = t * t * (3f - 2f * t);
             _balloon.Position = new Vector3(Mathf.Sin(_landingElapsed * 0.3f) * 1.2f, Mathf.Lerp(38f, 3.1f, eased), Mathf.Sin(_landingElapsed * 0.18f) * 2f);
             if (t < 1f) return;
+            CompleteBalloonLanding();
+        }
+
+        private void CompleteBalloonLanding()
+        {
+            if (_landed || _balloon == null || _player == null) return;
             _landed = true;
             _player.GetParent()?.RemoveChild(_player);
             AddChild(_player);
-            _player.GlobalPosition = new Vector3(0f, 1.15f, 0f);
+            _player.GlobalPosition = new Vector3(0f, -0.3f, 0f);
+            _player.ControlsEnabled = true;
             _player.SetPhysicsProcess(true);
             _balloon.QueueFree();
             _balloon = null;
+            _camera?.FollowTarget(_player.GlobalPosition, _player.FirstPerson, _player.Aiming);
         }
 
         private void UpdateEstateEffects(float delta)
@@ -511,18 +528,19 @@ namespace DontLookBehind.World
         private void BuildPlayer()
         {
             _player = new PlayerController { Name = "LocalSurvivor", Position = new Vector3(0f, -2.05f, 0f) };
+            _player.ControlsEnabled = false;
             _player.Movement = new PlayerMovement();
             _player.AddChild(_player.Movement);
-            var collision = new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.38f, Height = 1.8f } };
-            _player.AddChild(collision);
-            var body = new MeshInstance3D
+            var collision = new CollisionShape3D
             {
-                Name = "SurvivorSilhouette",
-                Mesh = new CapsuleMesh { Radius = 0.34f, Height = 1.7f },
-                Position = new Vector3(0f, 0.85f, 0f),
-                MaterialOverride = Material(new Color(0.16f, 0.24f, 0.25f))
+                Name = "Feet-aligned humanoid collision",
+                Position = new Vector3(0f, 0.9f, 0f),
+                Shape = new CapsuleShape3D { Radius = 0.36f, Height = 1.8f }
             };
-            _player.AddChild(body);
+            _player.AddChild(collision);
+            var avatar = new SurvivorAvatar { Name = "Original Humanoid Survivor" };
+            avatar.Bind(_player);
+            _player.AddChild(avatar);
             _camera = new ThirdPersonCamera { Name = "ThirdPersonCamera", Current = true };
             _player.PlayerCamera = _camera;
             _player.AddChild(_camera);

@@ -42,7 +42,7 @@ namespace DontLookBehind.UI
 
         public override void _Notification(int what)
         {
-            if (what == NotificationApplicationFocusOut) ReleaseAllActions();
+            if (what == NotificationApplicationFocusOut) ResetTouchState();
         }
 
         public void SetVitals(float health, float maxHealth, float stamina, float maxStamina)
@@ -69,7 +69,7 @@ namespace DontLookBehind.UI
 
             _hint = new Label
             {
-                Name = "Touch tutorial", Text = "LEFT STICK · MOVE     DRAG RIGHT SIDE · LOOK",
+                Name = "Touch tutorial", Text = "LEFT STICK · MOVE   DRAG RIGHT · LOOK   TAP JUMP · SKIP DROP",
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(0.92f, 0.86f, 0.68f, 0.9f)
             };
@@ -261,10 +261,17 @@ namespace DontLookBehind.UI
             _heldActions.Clear();
         }
 
+        private void ResetTouchState()
+        {
+            ReleaseAllActions();
+            _joystick?.Reset();
+            GetNodeOrNull<LookGestureArea>("Right-side camera look")?.Reset();
+        }
+
         private void TogglePause()
         {
             _paused = !_paused;
-            if (_paused) ReleaseAllActions();
+            if (_paused) ResetTouchState();
             if (_pausePanel != null) _pausePanel.Visible = _paused;
             PauseChanged?.Invoke(_paused);
         }
@@ -274,6 +281,8 @@ namespace DontLookBehind.UI
     {
         private int _activeTouch = -1;
         public event Action<Vector2>? Dragged;
+
+        public void Reset() => _activeTouch = -1;
 
         public override void _GuiInput(InputEvent @event)
         {
@@ -295,6 +304,13 @@ namespace DontLookBehind.UI
     {
         private int _activeTouch = -1;
         public Vector2 MoveAxis { get; private set; }
+
+        public void Reset()
+        {
+            _activeTouch = -1;
+            MoveAxis = Vector2.Zero;
+            QueueRedraw();
+        }
 
         public override void _Draw()
         {

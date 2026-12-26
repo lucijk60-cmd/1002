@@ -119,16 +119,19 @@ namespace DontLookBehind.AI
             if (TargetPlayer == null || Brain.State == EnemyState.Dead) return;
 
             var deltaPos = TargetPlayer.GlobalPosition - GlobalPosition;
-            deltaPos.Y = 0f;
             float dist = deltaPos.Length();
             var state = Brain.Evaluate(dist, false, dt);
 
-            if (state == EnemyState.Chase && dist > 0.1f)
+            if (state == EnemyState.Chase)
             {
-                var dir = deltaPos / dist;
-                Velocity = dir * Brain.MoveSpeed;
-                MoveAndSlide();
-                LookAt(TargetPlayer.GlobalPosition, Vector3.Up);
+                var horizontal = new Vector3(deltaPos.X, 0f, deltaPos.Z);
+                float flatDistance = horizontal.Length();
+                if (flatDistance > 0.1f)
+                {
+                    Velocity = horizontal / flatDistance * Brain.MoveSpeed;
+                    MoveAndSlide();
+                    LookAt(new Vector3(TargetPlayer.GlobalPosition.X, GlobalPosition.Y, TargetPlayer.GlobalPosition.Z), Vector3.Up);
+                }
             }
             else if (state == EnemyState.Attack)
             {

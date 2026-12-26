@@ -93,6 +93,8 @@ namespace DontLookBehind.Player
                 velocity.Y -= Gravity * dt;
             else if (jumpRequested)
                 velocity.Y = JumpVelocity;
+            else if (velocity.Y < 0f)
+                velocity.Y = 0f;
 
             return velocity;
         }
@@ -162,14 +164,34 @@ namespace DontLookBehind.Player
         public bool Crouching { get; set; }
         public bool Aiming { get; set; }
         public bool FirstPerson { get; set; }
-        private bool _jumpQueued;
+        public bool ControlsEnabled { get; set; } = true;
+        private float _jumpBuffer;
+        private float _coyoteTimer;
 
-        public void QueueJump() => _jumpQueued = true;
+        public override void _Ready()
+        {
+            MotionMode = MotionModeEnum.Grounded;
+            UpDirection = Vector3.Up;
+            FloorSnapLength = 0.28f;
+        }
+
+        public void QueueJump() => _jumpBuffer = 0.16f;
 
         public override void _PhysicsProcess(double delta)
         {
             float dt = (float)delta;
-            if (!Health.IsAlive || Movement == null || PlayerCamera == null) return;
+            if (!Health.IsAlive || Movement == null) return;
+            if (!ControlsEnabled)
+            {
+                Velocity = Vector3.Zero;
+                PlayerCamera?.FollowTarget(GlobalPosition, FirstPerson, Aiming);
+                return;
+            }
+
+            bool onFloor = IsOnFloor();
+            _coyoteTimer = onFloor ? 0.12f : Mathf.Max(0f, _coyoteTimer - dt);
+            _jumpBuffer = Mathf.Max(0f, _jumpBuffer - dt);
+            bool jumpNow = _jumpBuffer > 0f && (onFloor || _coyoteTimer > 0f);
 
             bool sprinting = WantsSprint && !Crouching && !Stamina.Exhausted && MoveInput.LengthSquared() > 0.05f;
             Stamina.Tick(dt, sprinting);
@@ -177,18 +199,23 @@ namespace DontLookBehind.Player
             Velocity = Movement.ComputeVelocity(
                 this,
                 MoveInput,
-                PlayerCamera.Yaw,
+                PlayerCamera?.Yaw ?? Rotation.Y,
                 sprinting,
                 Crouching,
-                _jumpQueued,
+                jumpNow,
                 dt
             );
-            _jumpQueued = false;
+            if (jumpNow)
+            {
+                Velocity = new Vector3(Velocity.X, Movement.JumpVelocity, Velocity.Z);
+                _jumpBuffer = 0f;
+                _coyoteTimer = 0f;
+            }
             MoveAndSlide();
 
             float hSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
             Animator?.UpdateLocomotion(hSpeed, Crouching);
-            PlayerCamera.FollowTarget(GlobalPosition, FirstPerson, Aiming);
+            PlayerCamera?.FollowTarget(GlobalPosition, FirstPerson, Aiming);
         }
     }
 }
