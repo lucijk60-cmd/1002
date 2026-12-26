@@ -5,6 +5,10 @@ config_version=5
 config/name="DON'T LOOK BEHIND"
 config/features=PackedStringArray("4.3", "C#", "Mobile")
 run/main_scene="res://Scenes/Main.tscn"
+config/icon="res://Assets/Branding/game_icon_main.png"
+application/boot_splash/image="res://Assets/Branding/game_logo.png"
+application/boot_splash/fullsize=true
+application/boot_splash/use_filter=true
 
 [display]
 window/size/viewport_width=1280
