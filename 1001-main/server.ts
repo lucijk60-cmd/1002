@@ -51,6 +51,9 @@ const MAX_SQUAD_ROOM_PLAYERS = 4;
 const MAX_LEADERBOARD_ENTRIES = 50;
 const MAX_WS_PAYLOAD_BYTES = 16 * 1024;
 const MAX_MSGS_PER_SECOND = 45;
+const MAX_VOICE_PACKET_BYTES = 5 + 960 * 2;
+const MAX_VOICE_PACKETS_PER_SECOND = 55;
+const VOICE_PROXIMITY_RADIUS = 18;
 
 interface PlayerState {
   playerId: string;
@@ -121,6 +124,8 @@ interface ClientSession {
   roomId: string | null;
   msgWindowStart: number;
   msgCount: number;
+  voiceWindowStart: number;
+  voiceCount: number;
 }
 
 const rooms = new Map<string, RoomState>();
@@ -701,6 +706,8 @@ async function startServer() {
       roomId: null,
       msgWindowStart: Date.now(),
       msgCount: 0,
+      voiceWindowStart: Date.now(),
+      voiceCount: 0,
     };
 
     safeSend(ws, {
@@ -710,8 +717,41 @@ async function startServer() {
       ...getOnlineSummary(),
     });
 
-    ws.on('message', (raw) => {
+    ws.on('message', (raw, isBinary) => {
       const now = Date.now();
+      if (isBinary) {
+        if (now - session.voiceWindowStart >= 1000) {
+          session.voiceWindowStart = now;
+          session.voiceCount = 0;
+        }
+        session.voiceCount += 1;
+        if (session.voiceCount > MAX_VOICE_PACKETS_PER_SECOND) return;
+        const packet = Buffer.isBuffer(raw)
+          ? raw
+          : Array.isArray(raw)
+            ? Buffer.concat(raw)
+            : Buffer.from(raw as ArrayBuffer);
+        // Voice v1: version byte, little-endian sequence, then 960 mono PCM16 samples.
+        if (packet.length !== MAX_VOICE_PACKET_BYTES || packet[0] !== 1) return;
+        if (!session.roomId) return;
+        const room = rooms.get(session.roomId);
+        const self = room?.players.get(session.playerId);
+        if (!room || !self) return;
+        const senderId = Buffer.from(self.playerId, 'utf8');
+        if (senderId.length > 40) return;
+        const envelope = Buffer.allocUnsafe(1 + senderId.length + packet.length);
+        envelope[0] = senderId.length;
+        senderId.copy(envelope, 1);
+        packet.copy(envelope, 1 + senderId.length);
+        for (const [targetId, targetSocket] of room.sockets) {
+          if (targetId === self.playerId || targetSocket.readyState !== WebSocket.OPEN) continue;
+          const target = room.players.get(targetId);
+          if (!target) continue;
+          const distance = Math.hypot(target.x - self.x, target.y - self.y, target.z - self.z);
+          if (distance <= VOICE_PROXIMITY_RADIUS) targetSocket.send(envelope, { binary: true });
+        }
+        return;
+      }
       if (now - session.msgWindowStart >= 1000) {
         session.msgWindowStart = now;
         session.msgCount = 0;

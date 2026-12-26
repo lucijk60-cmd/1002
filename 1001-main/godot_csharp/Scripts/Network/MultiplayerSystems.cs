@@ -117,6 +117,7 @@ namespace DontLookBehind.Network
         public bool IsServerConnected => _socket.GetReadyState() == WebSocketPeer.State.Open;
 
         public event Action<string>? MessageReceived;
+        public event Action<byte[]>? BinaryMessageReceived;
 
         public Error ConnectToServer() => _socket.ConnectToUrl(WebSocketUrl);
 
@@ -125,13 +126,20 @@ namespace DontLookBehind.Network
             if (IsServerConnected) _socket.SendText(json);
         }
 
+        public Error SendBinary(byte[] packet)
+        {
+            if (!IsServerConnected) return Error.Failed;
+            return _socket.PutPacket(packet);
+        }
+
         public override void _Process(double delta)
         {
             _socket.Poll();
             while (_socket.GetReadyState() == WebSocketPeer.State.Open && _socket.GetAvailablePacketCount() > 0)
             {
                 var pkt = _socket.GetPacket();
-                MessageReceived?.Invoke(pkt.GetStringFromUtf8());
+                if (_socket.WasStringPacket()) MessageReceived?.Invoke(pkt.GetStringFromUtf8());
+                else BinaryMessageReceived?.Invoke(pkt);
             }
         }
     }
