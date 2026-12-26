@@ -5,7 +5,7 @@ using DontLookBehind.Player;
 
 namespace DontLookBehind.World
 {
-    /// <summary>Small, fully procedural C# vertical slice for the Bangladesh ghost-only co-op game.</summary>
+    /// <summary>Procedural C# horror slice set across a large Comilla-inspired Bangladesh map.</summary>
     public partial class BangladeshHorrorGame : Node3D
     {
         private PlayerController? _player;
@@ -13,13 +13,20 @@ namespace DontLookBehind.World
         private Label? _status;
         private readonly RandomNumberGenerator _rng = new();
         private float _fearPulse;
+        private Node3D? _balloon;
+        private float _landingElapsed;
+        private bool _landed;
+        private float _ambienceClock;
+        private readonly System.Collections.Generic.List<(OmniLight3D Light, float Phase, float Energy)> _roomLights = new();
+        private readonly System.Collections.Generic.List<(AudioStreamPlayer3D Player, AudioStreamGeneratorPlayback Playback, float Tone)> _roomSounds = new();
 
         public override void _Ready()
         {
             _rng.Randomize();
             ConfigureInput();
             BuildAtmosphere();
-            BuildDeltaVillage();
+            BuildComillaMap();
+            BuildLandingBalloon();
             BuildPlayer();
             BuildGhosts();
             BuildHud();
@@ -29,18 +36,20 @@ namespace DontLookBehind.World
         public override void _Process(double delta)
         {
             if (_player == null || _camera == null) return;
-            _player.MoveInput = new Vector2(
+            UpdateBalloonLanding((float)delta);
+            UpdateEstateEffects((float)delta);
+            _player.MoveInput = _landed ? new Vector2(
                 Input.GetActionStrength("move_right") - Input.GetActionStrength("move_left"),
-                Input.GetActionStrength("move_forward") - Input.GetActionStrength("move_back"));
+                Input.GetActionStrength("move_forward") - Input.GetActionStrength("move_back")) : Vector2.Zero;
             _player.WantsSprint = Input.IsActionPressed("sprint");
             _player.Crouching = Input.IsActionPressed("crouch");
             _player.Aiming = Input.IsActionPressed("aim");
             if (Input.IsActionJustPressed("jump")) _player.QueueJump();
             _fearPulse = Mathf.MoveToward(_fearPulse, 0f, (float)delta * 0.5f);
             if (_status != null)
-                _status.Text = $"BANGLADESH · CURSED DELTA     {(_player.Health.IsAlive ? "SURVIVE" : "DOWN")}\n" +
+                _status.Text = $"CUMILLA · কুমিল্লা     {(_player.Health.IsAlive ? (_landed ? "SURVIVE" : "BALLOON DROP") : "DOWN")}\n" +
                                $"{GhostCatalog.All.Count} spirit types  ·  Party: 1–4 real players  ·  No human enemies\n" +
-                               $"WASD move  |  Shift sprint  |  Ctrl crouch  |  Mouse aim  |  Click ward shot  |  Esc cursor";
+                               $"Gomti River · Lalmai Hills · Dharmasagar · Zamindar Bari  |  WASD move · Shift sprint · Click ward shot";
         }
 
         public override void _UnhandledInput(InputEvent e)
@@ -95,7 +104,7 @@ namespace DontLookBehind.World
             });
         }
 
-        private void BuildDeltaVillage()
+        private void BuildComillaMap()
         {
             var mud = Material(new Color(0.19f, 0.22f, 0.16f));
             var wetEarth = Material(new Color(0.12f, 0.17f, 0.14f));
@@ -103,33 +112,96 @@ namespace DontLookBehind.World
             var oldBrick = Material(new Color(0.29f, 0.20f, 0.16f));
             var darkWood = Material(new Color(0.12f, 0.11f, 0.085f));
             var water = Material(new Color(0.025f, 0.12f, 0.13f), 0.18f);
+            AddBox("Comilla district floodplain", new Vector3(0f, -0.3f, 0f), new Vector3(1000f, 0.6f, 1000f), mud, true);
 
-            AddBox("Floodplain ground", new Vector3(0f, -0.3f, 0f), new Vector3(180f, 0.6f, 180f), mud, true);
-            AddBox("Old river channel", new Vector3(-50f, 0.03f, 3f), new Vector3(20f, 0.08f, 180f), water);
-            AddBox("Flooded paddy", new Vector3(48f, 0.02f, -34f), new Vector3(28f, 0.06f, 58f), water);
-            AddBox("Raised village path", new Vector3(0f, 0.16f, 0f), new Vector3(5f, 0.3f, 140f), wetEarth);
+            // A broad, winding Gomti channel with earthen embankments and crossings.
+            for (int segment = 0; segment < 8; segment++)
+            {
+                float z = -420f + segment * 120f;
+                float x = -265f + Mathf.Sin(segment * 0.82f) * 42f;
+                AddBox($"Gomti River reach {segment + 1}", new Vector3(x, 0.025f, z), new Vector3(42f, 0.08f, 145f), water);
+                AddBox($"Gomti west embankment {segment + 1}", new Vector3(x - 24f, 0.14f, z), new Vector3(4f, 0.28f, 145f), wetEarth);
+                AddBox($"Gomti east embankment {segment + 1}", new Vector3(x + 24f, 0.14f, z), new Vector3(4f, 0.28f, 145f), wetEarth);
+            }
+            AddBox("Comilla-to-Gomti bridge", new Vector3(-260f, 0.35f, 30f), new Vector3(68f, 0.7f, 12f), oldBrick, true);
+            AddBox("Dhaka-Chattogram highway", new Vector3(0f, 0.18f, 235f), new Vector3(740f, 0.36f, 13f), Material(new Color(0.17f, 0.17f, 0.15f)), true);
+            AddBox("Kandirpar old town road", new Vector3(160f, 0.16f, -75f), new Vector3(12f, 0.32f, 355f), wetEarth, true);
+            AddBox("Market cross street", new Vector3(165f, 0.15f, -105f), new Vector3(290f, 0.3f, 10f), wetEarth, true);
+
+            // Flooded paddies and irrigation channels characteristic of the district.
+            for (int row = 0; row < 4; row++)
+            for (int col = 0; col < 5; col++)
+            {
+                float x = 300f + col * 46f;
+                float z = -115f + row * 55f;
+                AddBox($"Comilla rice paddy {row}-{col}", new Vector3(x, 0.025f, z), new Vector3(39f, 0.05f, 47f), water);
+                AddBox($"Paddy bund {row}-{col}", new Vector3(x - 20f, 0.12f, z), new Vector3(1.2f, 0.24f, 48f), wetEarth);
+            }
+
+            // Dharmasagar-style old-town dighi and a ring path.
+            var dighi = new MeshInstance3D
+            {
+                Name = "Dharmasagar Dighi - Comilla",
+                Mesh = new CylinderMesh { TopRadius = 43f, BottomRadius = 43f, Height = 0.08f, RadialSegments = 48 },
+                Position = new Vector3(205f, 0.02f, -300f), MaterialOverride = water
+            };
+            AddChild(dighi);
+            AddBox("Dighi north ghat", new Vector3(205f, 0.22f, -345f), new Vector3(78f, 0.44f, 4f), oldBrick, true);
+            AddBox("Dighi south ghat", new Vector3(205f, 0.22f, -255f), new Vector3(78f, 0.44f, 4f), oldBrick, true);
+
+            // Low rolling Lalmai-Mainamati ridge silhouette and scattered red-earth mounds.
+            for (int hill = 0; hill < 9; hill++)
+            {
+                float x = -390f + hill * 28f;
+                float z = -280f + MathF.Sin(hill * 0.7f) * 36f;
+                float radius = 27f + (hill % 3) * 8f;
+                var mound = new MeshInstance3D
+                {
+                    Name = $"Lalmai red-earth hill {hill + 1}", Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 20, Rings = 12 },
+                    Position = new Vector3(x, 8f, z), Scale = new Vector3(radius, 11f + hill % 3 * 3f, radius * 1.5f),
+                    MaterialOverride = Material(new Color(0.24f, 0.17f, 0.12f))
+                };
+                AddChild(mound);
+            }
+
+            AddMapLabel("CUMILLA / কুমিল্লা", new Vector3(155f, 14f, -115f), 1.2f);
+            AddMapLabel("GOMTI RIVER / গোমতী", new Vector3(-275f, 6f, 60f));
+            AddMapLabel("LALMAI - MAINAMATI", new Vector3(-390f, 20f, -230f));
+            AddMapLabel("DHARMASAGAR DIGHI", new Vector3(205f, 5f, -355f));
+            AddMapLabel("KANDIRPAR OLD TOWN", new Vector3(170f, 9f, -90f));
+            AddMapLabel("COMILLA RAILWAY YARD", new Vector3(80f, 5f, 360f));
 
             // Aged tin-roof village homesteads on raised earthen plinths.
             BuildTinHouse(new Vector3(-18f, 0f, -18f), darkWood, rustyTin, mud);
             BuildTinHouse(new Vector3(17f, 0f, 21f), darkWood, rustyTin, mud);
             BuildTinHouse(new Vector3(27f, 0f, -34f), darkWood, rustyTin, mud);
+            for (int i = 0; i < 28; i++)
+            {
+                float x = 50f + (i % 7) * 19f;
+                float z = -25f + (i / 7) * 25f;
+                if (MathF.Abs(x - 155f) < 18f) continue;
+                BuildTinHouse(new Vector3(x, 0f, z), darkWood, rustyTin, mud);
+            }
 
             BuildZamindarEstate(oldBrick, darkWood, rustyTin, mud);
+            BuildKandirparNightMarket(oldBrick, rustyTin, darkWood);
 
             // Abandoned rural clinic and railway-side props.
-            AddBox("Abandoned clinic", new Vector3(42f, 2.4f, 34f), new Vector3(17f, 4.8f, 13f), oldBrick, true);
-            AddBox("Clinic faded sign", new Vector3(42f, 4.2f, 27.35f), new Vector3(8f, 0.6f, 0.12f), rustyTin);
-            AddBox("Broken railway sleeper", new Vector3(-8f, 0.15f, 48f), new Vector3(38f, 0.25f, 2f), darkWood);
-            AddBox("Broken railway sleeper 2", new Vector3(-8f, 0.15f, 54f), new Vector3(38f, 0.25f, 2f), darkWood);
+            AddBox("Comilla district rural clinic", new Vector3(420f, 2.4f, 310f), new Vector3(22f, 4.8f, 16f), oldBrick, true);
+            AddBox("Clinic faded sign", new Vector3(420f, 4.2f, 301.7f), new Vector3(9f, 0.6f, 0.12f), rustyTin);
+            AddBox("Comilla railway sleeper 1", new Vector3(65f, 0.15f, 350f), new Vector3(100f, 0.25f, 2f), darkWood);
+            AddBox("Comilla railway sleeper 2", new Vector3(65f, 0.15f, 356f), new Vector3(100f, 0.25f, 2f), darkWood);
 
-            for (int i = 0; i < 34; i++)
+            var trunk = Material(new Color(0.14f, 0.17f, 0.13f));
+            var crownMaterial = Material(new Color(0.07f, 0.13f, 0.1f));
+            for (int i = 0; i < 180; i++)
             {
-                float x = _rng.RandfRange(-78f, 78f);
-                float z = _rng.RandfRange(-78f, 78f);
-                if (MathF.Abs(x) < 6f || MathF.Abs(x + 50f) < 12f || (MathF.Abs(z + 54f) < 14f && MathF.Abs(x) < 18f)) continue;
-                var trunk = Material(new Color(0.14f, 0.17f, 0.13f));
+                float x = _rng.RandfRange(-480f, 480f);
+                float z = _rng.RandfRange(-480f, 480f);
+                if (MathF.Abs(x + 265f) < 32f || (MathF.Abs(z + 54f) < 22f && MathF.Abs(x) < 28f) ||
+                    (MathF.Abs(x - 205f) < 58f && MathF.Abs(z + 300f) < 58f) || (x > 285f && x < 520f && z > -145f && z < 100f)) continue;
                 AddBox($"Old tree trunk {i}", new Vector3(x, 2.2f, z), new Vector3(0.7f, 4.4f, 0.7f), trunk);
-                var crown = new MeshInstance3D { Name = $"Old tree crown {i}", Mesh = new SphereMesh { Radius = 2.2f, Height = 4.4f }, Position = new Vector3(x, 5f, z), MaterialOverride = Material(new Color(0.07f, 0.13f, 0.1f)) };
+                var crown = new MeshInstance3D { Name = $"Old tree crown {i}", Mesh = new SphereMesh { Radius = 2.2f, Height = 4.4f }, Position = new Vector3(x, 5f, z), MaterialOverride = crownMaterial };
                 AddChild(crown);
             }
         }
@@ -180,6 +252,123 @@ namespace DontLookBehind.World
             AddEstateRoomLabel("PORTRAIT GALLERY", new Vector3(-8.4f, 5.3f, -61.7f));
             AddEstateRoomLabel("RECORDS ARCHIVE", new Vector3(8.4f, 5.3f, -61.7f));
             AddEstateRoomLabel("CELLAR", new Vector3(-10f, 1.6f, -58.8f));
+
+            // Each named space gets its own sickly practical light and a spatial drone.
+            AddEstateHorrorEffect("Durbar Hall", new Vector3(-7.5f, 3.2f, -49f), new Color(1f, 0.55f, 0.22f), 0.72f, 47f);
+            AddEstateHorrorEffect("Thakur Dalan", new Vector3(7.5f, 3.1f, -49f), new Color(0.62f, 0.74f, 0.44f), 0.5f, 61f);
+            AddEstateHorrorEffect("Portrait Gallery", new Vector3(-8f, 3.1f, -59.8f), new Color(0.67f, 0.39f, 0.27f), 0.44f, 54f);
+            AddEstateHorrorEffect("Records Archive", new Vector3(8f, 3.1f, -59.8f), new Color(0.55f, 0.67f, 0.48f), 0.38f, 39f);
+            AddEstateHorrorEffect("Cellar", new Vector3(-9.7f, 1.2f, -59f), new Color(0.28f, 0.58f, 0.65f), 0.62f, 33f);
+        }
+
+        private void AddEstateHorrorEffect(string room, Vector3 at, Color tint, float energy, float tone)
+        {
+            var glow = new OmniLight3D
+            {
+                Name = $"Haunted lantern - {room}", Position = at + new Vector3(0f, 2.1f, 0f),
+                LightColor = tint, LightEnergy = energy, OmniRange = room == "Cellar" ? 8f : 10f,
+                ShadowEnabled = true, ShadowOpacity = 0.78f
+            };
+            AddChild(glow);
+            _roomLights.Add((glow, _rng.RandfRange(0f, 20f), energy));
+
+            var generator = new AudioStreamGenerator { MixRate = 22050f, BufferLength = 0.42f };
+            var sound = new AudioStreamPlayer3D
+            {
+                Name = $"Room-tone ambience - {room}", Position = at, Stream = generator,
+                VolumeDb = -14f, UnitSize = 1f, MaxDistance = 26f,
+                AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.InverseDistance
+            };
+            AddChild(sound);
+            sound.Play();
+            if (sound.GetStreamPlayback() is AudioStreamGeneratorPlayback playback)
+                _roomSounds.Add((sound, playback, tone));
+        }
+
+        private void BuildLandingBalloon()
+        {
+            _balloon = new Node3D { Name = "Comilla survivor insertion balloon", Position = new Vector3(22f, 38f, 135f) };
+            AddChild(_balloon);
+            var envelopeMaterial = Material(new Color(0.34f, 0.18f, 0.12f));
+            envelopeMaterial.EmissionEnabled = true;
+            envelopeMaterial.Emission = new Color(0.11f, 0.025f, 0.008f);
+            var envelope = new MeshInstance3D
+            {
+                Name = "Weathered red-and-saffron balloon envelope",
+                Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 24, Rings = 16 },
+                Position = new Vector3(0f, 7.2f, 0f), Scale = new Vector3(6.8f, 8.5f, 6.8f),
+                MaterialOverride = envelopeMaterial
+            };
+            _balloon.AddChild(envelope);
+            var burner = new OmniLight3D
+            {
+                Name = "Faint burner glow", Position = new Vector3(0f, 0.5f, 0f),
+                LightColor = new Color(1f, 0.35f, 0.08f), LightEnergy = 1.1f, OmniRange = 12f
+            };
+            _balloon.AddChild(burner);
+            for (int rope = 0; rope < 4; rope++)
+            {
+                float x = rope % 2 == 0 ? -1.3f : 1.3f;
+                float z = rope < 2 ? -1.1f : 1.1f;
+                var cord = new MeshInstance3D
+                {
+                    Name = $"Balloon basket rope {rope + 1}", Mesh = new BoxMesh { Size = new Vector3(0.08f, 8.6f, 0.08f) },
+                    Position = new Vector3(x, 2.0f, z), MaterialOverride = Material(new Color(0.18f, 0.12f, 0.08f))
+                };
+                _balloon.AddChild(cord);
+            }
+            var basket = new MeshInstance3D
+            {
+                Name = "Woven expedition basket", Mesh = new BoxMesh { Size = new Vector3(3.5f, 1.8f, 3f) },
+                Position = new Vector3(0f, -2.15f, 0f), MaterialOverride = Material(new Color(0.24f, 0.15f, 0.08f))
+            };
+            _balloon.AddChild(basket);
+            AddMapLabel("DROP ZONE · CUMILLA", new Vector3(22f, 3f, 125f));
+        }
+
+        private void UpdateBalloonLanding(float delta)
+        {
+            if (_landed || _balloon == null || _player == null) return;
+            _landingElapsed += delta;
+            float t = Mathf.Clamp(_landingElapsed / 12f, 0f, 1f);
+            float eased = t * t * (3f - 2f * t);
+            _balloon.Position = new Vector3(22f + Mathf.Sin(_landingElapsed * 0.3f) * 1.2f, Mathf.Lerp(38f, 3.1f, eased), 135f + Mathf.Sin(_landingElapsed * 0.18f) * 2f);
+            if (t < 1f) return;
+            _landed = true;
+            _player.GetParent()?.RemoveChild(_player);
+            AddChild(_player);
+            _player.GlobalPosition = new Vector3(22f, 1.15f, 135f);
+            _player.SetPhysicsProcess(true);
+            _balloon.QueueFree();
+            _balloon = null;
+        }
+
+        private void UpdateEstateEffects(float delta)
+        {
+            _ambienceClock += delta;
+            foreach (var (light, phase, energy) in _roomLights)
+            {
+                float slowPulse = 0.78f + 0.18f * MathF.Sin(_ambienceClock * 2.1f + phase);
+                float flicker = MathF.Sin(_ambienceClock * 17f + phase * 2f) > 0.985f ? 0.08f : 1f;
+                light.LightEnergy = energy * slowPulse * flicker;
+            }
+            foreach (var (_, playback, tone) in _roomSounds)
+            {
+                int frames = Math.Min(playback.GetFramesAvailable(), 1024);
+                if (frames <= 0) continue;
+                var audio = new Vector2[frames];
+                for (int i = 0; i < frames; i++)
+                {
+                    double time = _ambienceClock + i / 22050.0;
+                    float breath = 0.55f + 0.45f * MathF.Sin((float)time * 0.23f);
+                    float rumble = MathF.Sin((float)time * tone * Mathf.Tau) * 0.045f;
+                    float overtone = MathF.Sin((float)time * tone * 1.47f * Mathf.Tau) * 0.014f;
+                    float distantWhine = MathF.Sin((float)time * 713f * Mathf.Tau) * 0.0015f;
+                    float sample = (rumble + overtone + distantWhine) * breath;
+                    audio[i] = new Vector2(sample, sample);
+                }
+                playback.PushBuffer(audio);
+            }
         }
 
         private void AddEstateRoomLabel(string text, Vector3 position)
@@ -193,6 +382,36 @@ namespace DontLookBehind.World
             AddChild(label);
         }
 
+        private void AddMapLabel(string text, Vector3 position, float scale = 1f)
+        {
+            var label = new Label3D
+            {
+                Name = $"Map landmark - {text}", Text = text, Position = position,
+                FontSize = 42, Modulate = new Color(0.76f, 0.69f, 0.49f),
+                OutlineSize = 8, PixelSize = 0.01f, Scale = Vector3.One * scale,
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled
+            };
+            AddChild(label);
+        }
+
+        private void BuildKandirparNightMarket(Material brick, Material tin, Material wood)
+        {
+            var sign = Material(new Color(0.56f, 0.40f, 0.22f));
+            for (int row = 0; row < 2; row++)
+            for (int shop = 0; shop < 8; shop++)
+            {
+                float x = 66f + shop * 25f;
+                float z = row == 0 ? -142f : -69f;
+                var wall = shop % 3 == 0 ? brick : wood;
+                AddBox($"Kandirpar shuttered shop {row}-{shop}", new Vector3(x, 2.2f, z), new Vector3(17f, 4.4f, 13f), wall, true);
+                AddBox($"Kandirpar rusted awning {row}-{shop}", new Vector3(x, 4.25f, z + (row == 0 ? 7f : -7f)), new Vector3(18f, 0.32f, 5.5f), tin);
+                AddBox($"Kandirpar shop sign {row}-{shop}", new Vector3(x, 3.65f, z + (row == 0 ? 6.65f : -6.65f)), new Vector3(8f, 0.9f, 0.14f), sign);
+            }
+            AddMapLabel("KANDIRPAR BAZAR / কান্দিরপাড়", new Vector3(158f, 7f, -102f));
+            AddBox("Abandoned Comilla bus shelter", new Vector3(310f, 1.6f, 235f), new Vector3(17f, 3.2f, 6f), wood, true);
+            AddMapLabel("COMILLA BUS STAND", new Vector3(310f, 5f, 225f));
+        }
+
         private void BuildTinHouse(Vector3 at, Material wood, Material tin, Material mud)
         {
             AddBox("Raised mud homestead", at + new Vector3(0f, 0.3f, 0f), new Vector3(10f, 0.6f, 8f), mud);
@@ -203,7 +422,7 @@ namespace DontLookBehind.World
 
         private void BuildPlayer()
         {
-            _player = new PlayerController { Name = "LocalSurvivor", Position = new Vector3(0f, 1.1f, 12f) };
+            _player = new PlayerController { Name = "LocalSurvivor", Position = new Vector3(0f, -2.05f, 0f) };
             _player.Movement = new PlayerMovement();
             _player.AddChild(_player.Movement);
             var collision = new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.38f, Height = 1.8f } };
@@ -219,7 +438,16 @@ namespace DontLookBehind.World
             _camera = new ThirdPersonCamera { Name = "ThirdPersonCamera", Current = true };
             _player.PlayerCamera = _camera;
             _player.AddChild(_camera);
-            AddChild(_player);
+            if (_balloon != null)
+            {
+                _balloon.AddChild(_player);
+                _player.SetPhysicsProcess(false);
+            }
+            else
+            {
+                _player.Position = new Vector3(22f, 1.15f, 135f);
+                AddChild(_player);
+            }
         }
 
         private void BuildGhosts()
