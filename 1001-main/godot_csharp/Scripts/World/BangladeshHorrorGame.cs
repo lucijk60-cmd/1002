@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using DontLookBehind.AI;
 using DontLookBehind.Player;
@@ -49,7 +50,7 @@ namespace DontLookBehind.World
             if (_status != null)
                 _status.Text = $"CUMILLA · কুমিল্লা     {(_player.Health.IsAlive ? (_landed ? "SURVIVE" : "BALLOON DROP") : "DOWN")}\n" +
                                $"{GhostCatalog.All.Count} spirit types  ·  Party: 1–4 real players  ·  No human enemies\n" +
-                               $"Gomti River · Lalmai Hills · Dharmasagar · Zamindar Bari  |  WASD move · Shift sprint · Click ward shot";
+                               $"Gomti River · Kandirpar · Station Road · Haunted Estate  |  WASD move · Shift sprint · Click ward shot";
         }
 
         public override void _UnhandledInput(InputEvent e)
@@ -106,104 +107,179 @@ namespace DontLookBehind.World
 
         private void BuildComillaMap()
         {
-            var mud = Material(new Color(0.19f, 0.22f, 0.16f));
-            var wetEarth = Material(new Color(0.12f, 0.17f, 0.14f));
-            var rustyTin = Material(new Color(0.25f, 0.21f, 0.16f), 0.9f);
-            var oldBrick = Material(new Color(0.29f, 0.20f, 0.16f));
-            var darkWood = Material(new Color(0.12f, 0.11f, 0.085f));
-            var water = Material(new Color(0.025f, 0.12f, 0.13f), 0.18f);
-            AddBox("Comilla district floodplain", new Vector3(0f, -0.3f, 0f), new Vector3(1000f, 0.6f, 1000f), mud, true);
+            var mapFile = Godot.FileAccess.Open("res://Data/CumillaCityMap.json", Godot.FileAccess.ModeFlags.Read);
+            if (mapFile == null) { GD.PushError("CumillaCityMap.json is missing; the real city map cannot be loaded."); return; }
+            var data = Json.ParseString(mapFile.GetAsText()).AsGodotDictionary();
+            var ground = Material(new Color(0.12f, 0.16f, 0.12f));
+            var roadsMaterial = Material(new Color(0.12f, 0.12f, 0.105f));
+            var majorRoadMaterial = Material(new Color(0.18f, 0.17f, 0.145f));
+            var riverMaterial = Material(new Color(0.018f, 0.105f, 0.12f), 0.2f);
+            var drainMaterial = Material(new Color(0.025f, 0.09f, 0.095f), 0.3f);
+            var landMaterial = Material(new Color(0.19f, 0.20f, 0.13f));
+            var buildingMaterial = new StandardMaterial3D { AlbedoColor = new Color(0.25f, 0.20f, 0.16f), Roughness = 0.92f };
+            BuildCityGround(data["boundary"].AsGodotArray(), ground);
+            BuildBoundaryOutline(data["boundary"].AsGodotArray(), Material(new Color(0.36f, 0.30f, 0.19f)));
+            BuildRoadNetwork(data["roads"].AsGodotArray(), roadsMaterial, majorRoadMaterial);
+            BuildWaterNetwork(data["water"].AsGodotArray(), riverMaterial, drainMaterial);
+            BuildLanduseOutlines(data["landuse"].AsGodotArray(), landMaterial);
+            BuildCityBuildings(data["buildings"].AsGodotArray(), buildingMaterial);
 
-            // A broad, winding Gomti channel with earthen embankments and crossings.
-            for (int segment = 0; segment < 8; segment++)
-            {
-                float z = -420f + segment * 120f;
-                float x = -265f + Mathf.Sin(segment * 0.82f) * 42f;
-                AddBox($"Gomti River reach {segment + 1}", new Vector3(x, 0.025f, z), new Vector3(42f, 0.08f, 145f), water);
-                AddBox($"Gomti west embankment {segment + 1}", new Vector3(x - 24f, 0.14f, z), new Vector3(4f, 0.28f, 145f), wetEarth);
-                AddBox($"Gomti east embankment {segment + 1}", new Vector3(x + 24f, 0.14f, z), new Vector3(4f, 0.28f, 145f), wetEarth);
-            }
-            AddBox("Comilla-to-Gomti bridge", new Vector3(-260f, 0.35f, 30f), new Vector3(68f, 0.7f, 12f), oldBrick, true);
-            AddBox("Dhaka-Chattogram highway", new Vector3(0f, 0.18f, 235f), new Vector3(740f, 0.36f, 13f), Material(new Color(0.17f, 0.17f, 0.15f)), true);
-            AddBox("Kandirpar old town road", new Vector3(160f, 0.16f, -75f), new Vector3(12f, 0.32f, 355f), wetEarth, true);
-            AddBox("Market cross street", new Vector3(165f, 0.15f, -105f), new Vector3(290f, 0.3f, 10f), wetEarth, true);
+            AddMapLabel("CUMILLA CITY CORPORATION / কুমিল্লা", new Vector3(0f, 18f, 0f), 1.2f);
+            AddRoadLabel(data["roads"].AsGodotArray(), "Kandirpar", "KANDIRPAR / কান্দিরপাড়");
+            AddRoadLabel(data["roads"].AsGodotArray(), "Kotbari", "KOTBARI ROAD");
+            AddRoadLabel(data["roads"].AsGodotArray(), "Station Road", "STATION ROAD");
 
-            // Flooded paddies and irrigation channels characteristic of the district.
-            for (int row = 0; row < 4; row++)
-            for (int col = 0; col < 5; col++)
-            {
-                float x = 300f + col * 46f;
-                float z = -115f + row * 55f;
-                AddBox($"Comilla rice paddy {row}-{col}", new Vector3(x, 0.025f, z), new Vector3(39f, 0.05f, 47f), water);
-                AddBox($"Paddy bund {row}-{col}", new Vector3(x - 20f, 0.12f, z), new Vector3(1.2f, 0.24f, 48f), wetEarth);
-            }
+            // Keep authored horror set dressing; mapped streets and real building locations remain GIS-derived.
+            var rust = Material(new Color(0.25f, 0.21f, 0.16f), 0.9f);
+            var brick = Material(new Color(0.29f, 0.20f, 0.16f));
+            var wood = Material(new Color(0.12f, 0.11f, 0.085f));
+            BuildZamindarEstate(brick, wood, rust, ground);
+            BuildKandirparNightMarket(brick, rust, wood);
+        }
 
-            // Dharmasagar-style old-town dighi and a ring path.
-            var dighi = new MeshInstance3D
+        private void BuildCityGround(Godot.Collections.Array polygons, Material material)
+        {
+            foreach (var polygonValue in polygons)
             {
-                Name = "Dharmasagar Dighi - Comilla",
-                Mesh = new CylinderMesh { TopRadius = 43f, BottomRadius = 43f, Height = 0.08f, RadialSegments = 48 },
-                Position = new Vector3(205f, 0.02f, -300f), MaterialOverride = water
-            };
-            AddChild(dighi);
-            AddBox("Dighi north ghat", new Vector3(205f, 0.22f, -345f), new Vector3(78f, 0.44f, 4f), oldBrick, true);
-            AddBox("Dighi south ghat", new Vector3(205f, 0.22f, -255f), new Vector3(78f, 0.44f, 4f), oldBrick, true);
-
-            // Low rolling Lalmai-Mainamati ridge silhouette and scattered red-earth mounds.
-            for (int hill = 0; hill < 9; hill++)
-            {
-                float x = -390f + hill * 28f;
-                float z = -280f + MathF.Sin(hill * 0.7f) * 36f;
-                float radius = 27f + (hill % 3) * 8f;
-                var mound = new MeshInstance3D
+                var polygon = polygonValue.AsGodotArray();
+                if (polygon.Count == 0) continue;
+                var ring = polygon[0].AsGodotArray();
+                var pointList = new List<Vector2>();
+                int count = ring.Count;
+                if (count > 1 && ring[0].AsGodotArray()[0].AsDouble() == ring[count - 1].AsGodotArray()[0].AsDouble()) count--;
+                for (int i = 0; i < count; i++) pointList.Add(ReadMapPoint(ring[i]));
+                var points = pointList.ToArray();
+                var indices = Geometry2D.TriangulatePolygon(points);
+                if (indices.Length < 3) continue;
+                var vertices = new List<Vector3>();
+                var normals = new List<Vector3>();
+                for (int i = 0; i < indices.Length; i += 3)
                 {
-                    Name = $"Lalmai red-earth hill {hill + 1}", Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 20, Rings = 12 },
-                    Position = new Vector3(x, 8f, z), Scale = new Vector3(radius, 11f + hill % 3 * 3f, radius * 1.5f),
-                    MaterialOverride = Material(new Color(0.24f, 0.17f, 0.12f))
-                };
-                AddChild(mound);
+                    var a = points[indices[i]]; var b = points[indices[i + 1]]; var c = points[indices[i + 2]];
+                    AddUpTriangle(vertices, normals, a, b, c, -0.3f);
+                }
+                var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+                arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+                var mesh = new ArrayMesh(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                AddChild(new MeshInstance3D { Name = "BBS Cumilla City Corporation terrain", Mesh = mesh, MaterialOverride = material });
+                var body = new StaticBody3D { Name = "City ground collision" };
+                body.AddChild(new CollisionShape3D { Shape = mesh.CreateTrimeshShape() }); AddChild(body);
             }
+        }
 
-            AddMapLabel("CUMILLA / কুমিল্লা", new Vector3(155f, 14f, -115f), 1.2f);
-            AddMapLabel("GOMTI RIVER / গোমতী", new Vector3(-275f, 6f, 60f));
-            AddMapLabel("LALMAI - MAINAMATI", new Vector3(-390f, 20f, -230f));
-            AddMapLabel("DHARMASAGAR DIGHI", new Vector3(205f, 5f, -355f));
-            AddMapLabel("KANDIRPAR OLD TOWN", new Vector3(170f, 9f, -90f));
-            AddMapLabel("COMILLA RAILWAY YARD", new Vector3(80f, 5f, 360f));
+        private static void AddUpTriangle(List<Vector3> vertices, List<Vector3> normals, Vector2 a, Vector2 b, Vector2 c, float y)
+        {
+            float cross = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+            if (cross > 0f) (b, c) = (c, b);
+            vertices.Add(new Vector3(a.X, y, a.Y)); vertices.Add(new Vector3(b.X, y, b.Y)); vertices.Add(new Vector3(c.X, y, c.Y));
+            normals.Add(Vector3.Up); normals.Add(Vector3.Up); normals.Add(Vector3.Up);
+        }
 
-            // Aged tin-roof village homesteads on raised earthen plinths.
-            BuildTinHouse(new Vector3(-18f, 0f, -18f), darkWood, rustyTin, mud);
-            BuildTinHouse(new Vector3(17f, 0f, 21f), darkWood, rustyTin, mud);
-            BuildTinHouse(new Vector3(27f, 0f, -34f), darkWood, rustyTin, mud);
-            for (int i = 0; i < 28; i++)
+        private void BuildBoundaryOutline(Godot.Collections.Array polygons, Material material)
+        {
+            var paths = new List<(Godot.Collections.Array Points, float Width)>();
+            foreach (var polyValue in polygons)
             {
-                float x = 50f + (i % 7) * 19f;
-                float z = -25f + (i / 7) * 25f;
-                if (MathF.Abs(x - 155f) < 18f) continue;
-                BuildTinHouse(new Vector3(x, 0f, z), darkWood, rustyTin, mud);
+                var rings = polyValue.AsGodotArray(); if (rings.Count > 0) paths.Add((rings[0].AsGodotArray(), 4f));
             }
+            AddPathMesh("Official city boundary", paths, material, 0.02f);
+        }
 
-            BuildZamindarEstate(oldBrick, darkWood, rustyTin, mud);
-            BuildKandirparNightMarket(oldBrick, rustyTin, darkWood);
-
-            // Abandoned rural clinic and railway-side props.
-            AddBox("Comilla district rural clinic", new Vector3(420f, 2.4f, 310f), new Vector3(22f, 4.8f, 16f), oldBrick, true);
-            AddBox("Clinic faded sign", new Vector3(420f, 4.2f, 301.7f), new Vector3(9f, 0.6f, 0.12f), rustyTin);
-            AddBox("Comilla railway sleeper 1", new Vector3(65f, 0.15f, 350f), new Vector3(100f, 0.25f, 2f), darkWood);
-            AddBox("Comilla railway sleeper 2", new Vector3(65f, 0.15f, 356f), new Vector3(100f, 0.25f, 2f), darkWood);
-
-            var trunk = Material(new Color(0.14f, 0.17f, 0.13f));
-            var crownMaterial = Material(new Color(0.07f, 0.13f, 0.1f));
-            for (int i = 0; i < 180; i++)
+        private void BuildRoadNetwork(Godot.Collections.Array roads, Material localRoad, Material mainRoad)
+        {
+            var local = new List<(Godot.Collections.Array Points, float Width)>();
+            var major = new List<(Godot.Collections.Array Points, float Width)>();
+            foreach (var item in roads)
             {
-                float x = _rng.RandfRange(-480f, 480f);
-                float z = _rng.RandfRange(-480f, 480f);
-                if (MathF.Abs(x + 265f) < 32f || (MathF.Abs(z + 54f) < 22f && MathF.Abs(x) < 28f) ||
-                    (MathF.Abs(x - 205f) < 58f && MathF.Abs(z + 300f) < 58f) || (x > 285f && x < 520f && z > -145f && z < 100f)) continue;
-                AddBox($"Old tree trunk {i}", new Vector3(x, 2.2f, z), new Vector3(0.7f, 4.4f, 0.7f), trunk);
-                var crown = new MeshInstance3D { Name = $"Old tree crown {i}", Mesh = new SphereMesh { Radius = 2.2f, Height = 4.4f }, Position = new Vector3(x, 5f, z), MaterialOverride = crownMaterial };
-                AddChild(crown);
+                var road = item.AsGodotDictionary(); string kind = road["kind"].AsString();
+                float width = kind switch { "motorway" or "trunk" => 12f, "primary" => 9f, "secondary" => 7f, "tertiary" => 5f, "residential" or "unclassified" => 3.5f, "service" => 2.4f, "track" => 1.8f, _ => 2.6f };
+                var entry = (road["points"].AsGodotArray(), width);
+                if (kind is "motorway" or "trunk" or "primary" or "secondary") major.Add(entry); else local.Add(entry);
             }
+            AddPathMesh("OSM local streets", local, localRoad, 0.0f);
+            AddPathMesh("OSM primary and secondary roads", major, mainRoad, 0.04f);
+        }
+
+        private void BuildWaterNetwork(Godot.Collections.Array water, Material river, Material drain)
+        {
+            var rivers = new List<(Godot.Collections.Array Points, float Width)>();
+            var channels = new List<(Godot.Collections.Array Points, float Width)>();
+            foreach (var item in water)
+            {
+                var feature = item.AsGodotDictionary(); string kind = feature["kind"].AsString();
+                float width = kind == "river" ? 24f : kind == "canal" ? 7f : kind == "stream" ? 4f : kind == "drain" ? 1.8f : 3f;
+                var entry = (feature["points"].AsGodotArray(), width);
+                if (kind == "river") rivers.Add(entry); else channels.Add(entry);
+            }
+            AddPathMesh("OSM river channels", rivers, river, 0.015f);
+            AddPathMesh("OSM streams and drainage", channels, drain, 0.025f);
+        }
+
+        private void BuildLanduseOutlines(Godot.Collections.Array land, Material material)
+        {
+            var paths = new List<(Godot.Collections.Array Points, float Width)>();
+            foreach (var item in land) paths.Add((item.AsGodotDictionary()["points"].AsGodotArray(), 1f));
+            AddPathMesh("OSM land-use edges", paths, material, 0.035f);
+        }
+
+        private void AddPathMesh(string name, List<(Godot.Collections.Array Points, float Width)> paths, Material material, float y)
+        {
+            var surface = new SurfaceTool(); surface.Begin(Mesh.PrimitiveType.Triangles); int segments = 0;
+            foreach (var path in paths)
+            {
+                for (int i = 0; i + 1 < path.Points.Count; i++)
+                {
+                    Vector2 a = ReadMapPoint(path.Points[i]), b = ReadMapPoint(path.Points[i + 1]);
+                    Vector2 direction = b - a; if (direction.LengthSquared() < 0.01f) continue;
+                    direction = direction.Normalized(); Vector2 side = new Vector2(-direction.Y, direction.X) * (path.Width * 0.5f);
+                    AddRibbonTriangle(surface, a - side, b - side, b + side, y);
+                    AddRibbonTriangle(surface, a - side, b + side, a + side, y); segments++;
+                }
+            }
+            if (segments == 0) return;
+            var mesh = surface.Commit(); AddChild(new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material });
+        }
+
+        private static void AddRibbonTriangle(SurfaceTool surface, Vector2 a, Vector2 b, Vector2 c, float y)
+        {
+            float cross = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+            if (cross > 0f) (b, c) = (c, b);
+            surface.SetNormal(Vector3.Up); surface.AddVertex(new Vector3(a.X, y, a.Y));
+            surface.SetNormal(Vector3.Up); surface.AddVertex(new Vector3(b.X, y, b.Y));
+            surface.SetNormal(Vector3.Up); surface.AddVertex(new Vector3(c.X, y, c.Y));
+        }
+
+        private void BuildCityBuildings(Godot.Collections.Array buildings, StandardMaterial3D material)
+        {
+            var mesh = new BoxMesh { Size = Vector3.One, Material = material };
+            var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = buildings.Count };
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var row = buildings[i].AsGodotArray(); float x = (float)row[0].AsDouble(), z = (float)row[1].AsDouble();
+                float width = (float)row[2].AsDouble(), depth = (float)row[3].AsDouble();
+                float height = 5f + (i % 9) * 0.75f;
+                var basis = new Basis(Vector3.Up, (i % 4) * Mathf.Pi * 0.5f).Scaled(new Vector3(width, height, depth));
+                multi.SetInstanceTransform(i, new Transform3D(basis, new Vector3(x, height * 0.5f, z)));
+                float shade = 0.76f + (i % 7) * 0.035f; multi.SetInstanceColor(i, new Color(shade, shade * 0.92f, shade * 0.83f));
+            }
+            var buildingNode = new MultiMeshInstance3D { Name = "OSM building-center proxies (batched)", Multimesh = multi };
+            material.VertexColorUseAsAlbedo = true; AddChild(buildingNode);
+        }
+
+        private void AddRoadLabel(Godot.Collections.Array roads, string needle, string label)
+        {
+            foreach (var item in roads)
+            {
+                var road = item.AsGodotDictionary();
+                if (!road["name"].AsString().Contains(needle, StringComparison.OrdinalIgnoreCase)) continue;
+                var points = road["points"].AsGodotArray(); if (points.Count == 0) continue;
+                Vector2 p = ReadMapPoint(points[points.Count / 2]); AddMapLabel(label, new Vector3(p.X, 8f, p.Y)); return;
+            }
+        }
+
+        private static Vector2 ReadMapPoint(Variant value)
+        {
+            var point = value.AsGodotArray(); return new Vector2((float)point[0].AsDouble(), (float)point[1].AsDouble());
         }
 
         private void BuildZamindarEstate(Material brick, Material wood, Material tin, Material floor)
@@ -287,7 +363,7 @@ namespace DontLookBehind.World
 
         private void BuildLandingBalloon()
         {
-            _balloon = new Node3D { Name = "Comilla survivor insertion balloon", Position = new Vector3(22f, 38f, 135f) };
+            _balloon = new Node3D { Name = "Cumilla survivor insertion balloon", Position = new Vector3(0f, 38f, 0f) };
             AddChild(_balloon);
             var envelopeMaterial = Material(new Color(0.34f, 0.18f, 0.12f));
             envelopeMaterial.EmissionEnabled = true;
@@ -323,7 +399,7 @@ namespace DontLookBehind.World
                 Position = new Vector3(0f, -2.15f, 0f), MaterialOverride = Material(new Color(0.24f, 0.15f, 0.08f))
             };
             _balloon.AddChild(basket);
-            AddMapLabel("DROP ZONE · CUMILLA", new Vector3(22f, 3f, 125f));
+            AddMapLabel("DROP ZONE · CUMILLA", new Vector3(0f, 3f, 0f));
         }
 
         private void UpdateBalloonLanding(float delta)
@@ -332,12 +408,12 @@ namespace DontLookBehind.World
             _landingElapsed += delta;
             float t = Mathf.Clamp(_landingElapsed / 12f, 0f, 1f);
             float eased = t * t * (3f - 2f * t);
-            _balloon.Position = new Vector3(22f + Mathf.Sin(_landingElapsed * 0.3f) * 1.2f, Mathf.Lerp(38f, 3.1f, eased), 135f + Mathf.Sin(_landingElapsed * 0.18f) * 2f);
+            _balloon.Position = new Vector3(Mathf.Sin(_landingElapsed * 0.3f) * 1.2f, Mathf.Lerp(38f, 3.1f, eased), Mathf.Sin(_landingElapsed * 0.18f) * 2f);
             if (t < 1f) return;
             _landed = true;
             _player.GetParent()?.RemoveChild(_player);
             AddChild(_player);
-            _player.GlobalPosition = new Vector3(22f, 1.15f, 135f);
+            _player.GlobalPosition = new Vector3(0f, 1.15f, 0f);
             _player.SetPhysicsProcess(true);
             _balloon.QueueFree();
             _balloon = null;
@@ -445,7 +521,7 @@ namespace DontLookBehind.World
             }
             else
             {
-                _player.Position = new Vector3(22f, 1.15f, 135f);
+                _player.Position = new Vector3(0f, 1.15f, 0f);
                 AddChild(_player);
             }
         }

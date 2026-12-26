@@ -1,10 +1,10 @@
 # DON'T LOOK BEHIND — Godot C# Prototype
 
-This folder is the native C# / Godot gameplay branch. The project launches through `Scenes/Main.tscn` and generates a larger procedural 3D horror map inspired by Comilla (Cumilla), Bangladesh.
+This folder is the native C# / Godot gameplay branch. The project launches through `Scenes/Main.tscn` and builds a large, old-world 3D horror map from real Cumilla City Corporation GIS street, waterway, land-use and building-location data.
 
 ## Implemented in this C# slice
 
-- Larger Comilla-inspired play space with a winding Gomti channel, Lalmai-Mainamati ridge, Dharmasagar-style dighi, Kandirpar night bazaar, paddy fields, highway, rail yard, rural homes, clinic and the ruined zamindar estate. The estate includes a Durbar Hall, Thakur Dalan, portrait gallery, records archive and cellar.
+- City-scale map geometry clipped to the BBS-sourced Cumilla City Corporation admin-3 polygon; projected OSM roads, rivers/drainage, land-use edges and 46,299 in-boundary building centers are rendered in batched meshes/instances. The old horror atmosphere, ruined zamindar estate and night-market set dressing remain game-authored rather than OSM-mapped.
 - Hot-air-balloon insertion: the player rides in a suspended basket through a 12-second descent before control is enabled at the Comilla drop zone.
 - Estate-room horror treatment: distinct warm/green/blue lanterns flicker in each named room, with spatial procedural low-frequency room tones to suggest wind, distant resonance and cellar dread.
 - Third-person movement, mouse look, sprint, crouch, jump, aiming, and a basic ward shot.
@@ -44,4 +44,10 @@ The server accepts only the versioned 20 ms PCM16 voice binary packet format, ap
 
 This is an initial C# playable slice, not a complete port of every screen/system in the browser game. Authoritative 1–4 player live gameplay synchronization, a complete squad lobby, additional Bangladesh districts, polished custom ghost models/animations, mobile touch HUD, and full production-ready assets still need implementation. Voice chat code is implemented but must be wired into a multiplayer scene and exercised on target hardware with microphone permission. The existing root web/PWA remains a separate TypeScript/Three.js runtime. To preview this C# scene, a Godot **.NET** build is required; the sandbox's installed Godot executable is the standard non-.NET build.
 
-The Comilla map is a handcrafted procedural game layout, not a surveyed, geographically exact 1:1 reconstruction; its landmark placement and scale are approximate. Its visual quality is bounded by the current primitive-mesh prototype and is not equivalent to a large commercial AAA production. Estate ambience is synthesized in code rather than recorded field audio, and should be auditioned/mixed on target hardware.
+The city layout follows actual GIS geometry in local metres (anchor 23.4615392°N, 91.1811161°E), but it is not an exact photographic 1:1 recreation. The current Overpass extract contains building centers only, not building footprints, so buildings use small gameplay proxy shapes and generated heights; these proxies are visual-only and do not yet have per-building collision. Fictional horror props are deliberately placed by hand. The BBS/HDX boundary geometry reports 52.31 km², while the City Corporation's [FY2025–26 plan](https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-cocc/2026/3/10f574bf-faf0-4a06-a6bd-34e2066a2fb9.pdf) reports 53.04 km²; the official polygon is used for clipping. Rendering still uses primitive meshes, not production AAA assets. The OSM source timestamp is 2026-12-26T14:44:04Z. Rebuild the compact map file by running `python3 Tools/import_cumilla_osm.py [osm.json] [bgd_admin_boundaries.geojson.zip] [output.json]` from this folder; the default inputs are the temporary `/tmp` downloads used for this import.
+
+## Map data, sources and attribution
+
+The imported map uses [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) data, retrieved through Overpass for bbox 23.415,91.125,23.510,91.255, and the [OCHA/HDX Bangladesh COD administrative boundaries](https://data.humdata.org/dataset/cod-ab-bgd), sourced from BBS; the selected feature is Cumilla City Corporation (`BGD.002.005.018`, admin level 3). The compact, projected game data is in `Data/CumillaCityMap.json`; the importer is in `Tools/import_cumilla_osm.py`.
+
+**© OpenStreetMap contributors. OSM data is available under the Open Database License (ODbL) 1.0:** https://www.openstreetmap.org/copyright and https://opendatacommons.org/licenses/odbl/1-0/. The boundary source is OCHA/HDX COD-AB-BGD, based on BBS administrative boundaries, under [CC BY-IGO](https://data.humdata.org/dataset/cod-ab-bgd). Preserve these notices and the licenses when redistributing the game or its derived map data; review ODbL share-alike obligations for any public data/database distribution.
