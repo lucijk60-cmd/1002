@@ -11,6 +11,8 @@ namespace DontLookBehind.Network
         public string? ActiveRoomCode { get; private set; }
         public int MaxPlayers { get; } = 4;
         public bool IsInRoom => !string.IsNullOrEmpty(ActiveRoomCode);
+        public static int MinimumPlayers { get; } = 1;
+        public static int MaximumPlayers { get; } = 4;
 
         public string CreateRoomCode()
         {
@@ -30,12 +32,27 @@ namespace DontLookBehind.Network
         public event Action<IReadOnlyList<SquadMemberState?>>? RosterChanged;
 
         public IReadOnlyList<SquadMemberState?> Slots => _slots;
+        public int PlayerCount => _slots.Count(member => member != null);
+        public bool CanStartMatch => PlayerCount is >= 1 and <= 4;
 
         public void SetMember(SquadMemberState member)
         {
-            int idx = Math.Clamp(member.SlotIndex, 0, 3);
-            _slots[idx] = member;
+            if (!TrySetMember(member))
+                throw new InvalidOperationException("Squad slots accept one unique real player each, with a maximum of four members.");
+        }
+
+        public bool TrySetMember(SquadMemberState member)
+        {
+            if (member == null || string.IsNullOrWhiteSpace(member.PlayerId) || member.SlotIndex < 0 || member.SlotIndex >= _slots.Length)
+                return false;
+            if (_slots.Any(existing => existing?.PlayerId == member.PlayerId && existing.SlotIndex != member.SlotIndex))
+                return false;
+            var occupiedByOther = _slots[member.SlotIndex];
+            if (occupiedByOther != null && occupiedByOther.PlayerId != member.PlayerId)
+                return false;
+            _slots[member.SlotIndex] = member;
             RosterChanged?.Invoke(_slots);
+            return true;
         }
 
         public void RemoveMember(string playerId)
@@ -97,7 +114,7 @@ namespace DontLookBehind.Network
     {
         [Export] public string WebSocketUrl { get; set; } = "ws://127.0.0.1:3000/ws";
         private readonly WebSocketPeer _socket = new();
-        public bool IsConnected => _socket.GetReadyState() == WebSocketPeer.State.Open;
+        public bool IsServerConnected => _socket.GetReadyState() == WebSocketPeer.State.Open;
 
         public event Action<string>? MessageReceived;
 
@@ -105,7 +122,7 @@ namespace DontLookBehind.Network
 
         public void SendJson(string json)
         {
-            if (IsConnected) _socket.SendText(json);
+            if (IsServerConnected) _socket.SendText(json);
         }
 
         public override void _Process(double delta)

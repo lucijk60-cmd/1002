@@ -44,12 +44,14 @@ namespace DontLookBehind.AI
 
     public partial class EnemyController : CharacterBody3D
     {
+        [Export] public GhostArchetype Archetype { get; set; } = GhostArchetype.ShadowStalker;
         [Export] public float MaxHealth { get; set; } = 120f;
         [Export] public float AttackDamage { get; set; } = 18f;
         [Export] public Node3D? TargetPlayer { get; set; }
 
         public float Health { get; private set; }
         public GhostAI Brain { get; } = new();
+        private float _wardResistance = 1f;
         public event Action<float>? PlayerHit;
         public event Action? Defeated;
 
@@ -57,13 +59,42 @@ namespace DontLookBehind.AI
 
         public override void _Ready()
         {
+            var definition = GhostCatalog.Get(Archetype);
+            MaxHealth = definition.MaxHealth;
+            AttackDamage = definition.AttackDamage;
+            Brain.MoveSpeed = definition.MoveSpeed;
+            Brain.DetectionRange = definition.DetectionRange;
+            Brain.AttackRange = definition.AttackRange;
+            _wardResistance = MathF.Max(0.1f, definition.WardResistance);
             Health = MaxHealth;
+            if (GetNodeOrNull<MeshInstance3D>("SpiritMesh") == null)
+            {
+                var color = Archetype switch
+                {
+                    GhostArchetype.Petni => new Color(0.68f, 0.74f, 0.8f),
+                    GhostArchetype.Shakchunni => new Color(0.46f, 0.08f, 0.12f),
+                    GhostArchetype.Nishi => new Color(0.24f, 0.2f, 0.38f),
+                    GhostArchetype.Aleya => new Color(0.38f, 0.75f, 0.56f),
+                    GhostArchetype.AncientDemon => new Color(0.36f, 0.12f, 0.1f),
+                    _ => new Color(0.17f, 0.2f, 0.23f)
+                };
+                var visual = new MeshInstance3D
+                {
+                    Name = "SpiritMesh",
+                    Mesh = new CapsuleMesh { Radius = Archetype == GhostArchetype.AncientDemon ? 0.72f : 0.42f, Height = Archetype == GhostArchetype.AncientDemon ? 3.2f : 2.0f },
+                    Position = new Vector3(0f, Archetype == GhostArchetype.AncientDemon ? 1.6f : 1f, 0f),
+                    MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(color.R, color.G, color.B, 0.8f), EmissionEnabled = true, Emission = color * 0.35f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha }
+                };
+                AddChild(visual);
+                var eyeLight = new OmniLight3D { Name = "SpiritGlow", LightColor = color, LightEnergy = 0.7f, OmniRange = 3.5f, Position = new Vector3(0f, 1.5f, -0.3f) };
+                AddChild(eyeLight);
+            }
         }
 
         public void ApplyDamage(float amount)
         {
             if (Brain.State == EnemyState.Dead || amount <= 0f) return;
-            Health = MathF.Max(0f, Health - amount);
+            Health = MathF.Max(0f, Health - amount / _wardResistance);
             if (Health <= 0f)
             {
                 Brain.MarkDead();

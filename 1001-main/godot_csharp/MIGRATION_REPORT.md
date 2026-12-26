@@ -45,3 +45,11 @@ Every requested game system is cleanly separated with interfaces, events, and de
 3. Run `dotnet build DontLookBehind.csproj` to compile all C# modules.
 4. Import your 3D meshes/textures and attach scenes to the exported Node scripts.
 5. Configure Android Export Preset (`Landscape` + `Immersive Mode`, **no root permissions**) and export the APK/AAB.
+
+
+## 6. C# Gameplay Slice Update (2026-12-26)
+- Added `Scenes/Main.tscn` and configured it as the Godot startup scene.
+- Added `BangladeshHorrorGame.cs`: a procedural 3D delta village with aged homesteads, flooded fields, a ruined zamindar estate, an abandoned clinic, player movement, and a minimal HUD.
+- Added `GhostCatalog.cs` with Petni, Shakchunni, Nishi Dak, Aleya marsh light, and other spirit definitions; the scene spawns ghost enemies only.
+- Enforced a maximum of four unique real players in the C# squad roster. Empty squad slots are not filled with human combatant bots.
+- Validation: `.NET 8` `dotnet build DontLookBehind.csproj` succeeds with 0 warnings and 0 errors. The installed Godot binary is the standard non-.NET build; it cannot load C# scripts, so the Godot scene could not be run here. The `godot_csharp/README.md` documents current scope and remaining work, including live multiplayer synchronization and polished assets.

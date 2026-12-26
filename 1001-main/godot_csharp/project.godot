@@ -4,6 +4,7 @@ config_version=5
 [application]
 config/name="DON'T LOOK BEHIND"
 config/features=PackedStringArray("4.3", "C#", "Mobile")
+run/main_scene="res://Scenes/Main.tscn"
 
 [display]
 window/size/viewport_width=1280

@@ -1,6 +1,6 @@
 # DON'T LOOK BEHIND
 
-A 3D Bangladesh survival horror Battle Royale and extraction shooter built with **Node.js**, **Express**, **WebSocket (`ws`)**, **React 19**, **Vite**, and **Three.js**.
+A Bangladesh-set 3D survival-horror game repository with an existing browser prototype and a native **Godot C#** gameplay branch.
 
 ## Architecture
 
@@ -8,6 +8,7 @@ A 3D Bangladesh survival horror Battle Royale and extraction shooter built with 
 - **3D World (`src/game/`)**: Procedural game-scale Bangladesh open world featuring 13 sectors, 10 rivers, 3 walkable bridges, Bay of Bengal shader, Padma Riverside showcase lobby, custom humanoid rigs, detailed PBR weapon models, and Web Audio synthesis.
 - **Backend (`server.ts`)**: Single-port Node.js Express + WebSocket server exposing `/ws` (room sync, 15 Hz coalesced state deltas, rate limiting, origin validation) and REST endpoints (`/api/health`, `/api/rooms`, `/api/leaderboard`).
 - **PWA / Mobile Route (`/mobile`)**: Responsive touch-first controls with dual-side firing, drag-to-aim, haptics, safe-area padding, installable PNG manifest icons, and service worker caching (`public/sw.js`).
+- **Godot C# game (`godot_csharp/`)**: Native C# gameplay prototype and procedural haunted Bangladesh scene. See [`godot_csharp/README.md`](godot_csharp/README.md) for setup, controls, and current scope. It is the branch to continue for C# gameplay; the browser runtime remains TypeScript.
 
 ## Scripts
 
