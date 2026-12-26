@@ -1,0 +1,6 @@
+{
+  "name": "DON'T LOOK BEHIND",
+  "description": "A 3D Bangladesh survival horror battle royale and extraction shooter powered by Node.js WebSocket multiplayer, mobile-first PWA controls, and Chapter 1: The Abandoned Hospital.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

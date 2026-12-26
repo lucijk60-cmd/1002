@@ -1,0 +1,22 @@
+; Engine configuration file for DON'T LOOK BEHIND (Godot 4.3 .NET / C# Edition)
+config_version=5
+
+[application]
+config/name="DON'T LOOK BEHIND"
+config/features=PackedStringArray("4.3", "C#", "Mobile")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode=3
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+; 4 = Sensor Landscape (supports both left & right landscape orientations on Android, no root required)
+window/handheld/orientation=4
+
+[dotnet]
+project/assembly_name="DontLookBehind"
+
+[rendering]
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
